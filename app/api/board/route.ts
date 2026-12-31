@@ -1,3 +1,4 @@
+import { cloud, verifyPoint } from "../../../lib/cloud.mjs";
 import { randomBytes, createPublicKey, verify } from "node:crypto";
 export const dynamic = "force-dynamic";
 export async function GET() {

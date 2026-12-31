@@ -11,6 +11,10 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import Rescue from "./Rescue";
+import Tracker from "./Tracker";
+import PhoneBox from "./PhoneBox";
+import Companion from "./Companion";
+import AgentReview from "./AgentReview";
 import { identity, sign, evaluate, status } from "../lib/log.mjs";
 
 import Challenge, { Board } from "./Challenge";
@@ -71,12 +75,26 @@ export default function Page() {
             <img src="/mark.svg" width="34" alt="" />
             Vouch
           </button>
-          {["Challenge", "Rescue", "Connect box"].map((name, i) => {
-            const Icon = [PackageOpen, LifeBuoy, Usb][i];
+          {[
+            "Challenge",
+            "Rescue",
+            "Medicine",
+            "Phone logger",
+            "Connect box",
+            "Agents",
+          ].map((name, i) => {
+            const Icon = [
+              PackageOpen,
+              LifeBuoy,
+              PackageOpen,
+              PackageOpen,
+              Usb,
+              PackageOpen,
+            ][i];
             return (
               <button
                 key={name}
-                className={i === 2 ? "connect" : "tab"}
+                className={name === "Connect box" ? "connect" : "tab"}
                 aria-current={page === name ? "page" : undefined}
                 onClick={() => {
                   if (name === "Challenge" && page === name) choose(-1);
@@ -95,6 +113,9 @@ export default function Page() {
         <div hidden={page !== "Rescue"}>
           <Rescue judge={judge} sample={sample} />
         </div>
+        {page === "Medicine" && <Tracker />}
+        {page === "Phone logger" && <PhoneBox />}
+        {page === "Agents" && <AgentReview />}
         {page === "Connect box" && (
           <>
             <Board />
@@ -117,7 +138,7 @@ export default function Page() {
                 </button>
               ))}
             </section>
-            <Serial />
+            <Companion judge={judge} />
           </>
         )}
         {page === "Challenge" &&
@@ -175,7 +196,7 @@ export default function Page() {
     </>
   );
 }
-function Serial() {
+function LegacySerial() {
   const [port, connect] = useState<any>(),
     [log, show] = useState(""),
     [busy, set] = useState(false);

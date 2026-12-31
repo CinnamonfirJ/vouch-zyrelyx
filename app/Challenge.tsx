@@ -1,4 +1,4 @@
-import {resolveDecision} from "../lib/decision.mjs";
+import { resolveDecision } from "../lib/decision.mjs";
 import { useEffect, useRef, useState } from "react";
 import { LockKeyhole, LockKeyholeOpen, Send, ArrowLeft } from "lucide-react";
 import { clock, evidence, issue, redeem, names } from "../lib/demo.mjs";
@@ -43,7 +43,8 @@ export function Board({
       {board?.sig ? (
         <details>
           <summary>
-            Simulated · {board.temp ?? "—"}°C · {status(board.mask)} ·{" "}
+            {board.source === "measured" ? "Measured" : "Simulated"} ·{" "}
+            {board.temp ?? "—"}°C · {status(board.mask)} ·{" "}
             {new Date(board.at).toLocaleTimeString()}
           </summary>
           <pre>{board.line}</pre>
@@ -107,11 +108,16 @@ export default function Challenge({ logs, choice, choose, judge, go }: any) {
           if (!r.ok) throw Error();
           return r.json();
         })
-        .catch(() => null).then(resolveDecision);
+        .catch(() => null)
+        .then(resolveDecision);
       const result = await evaluate(judge, l.key, l.id, rows, l.rows.length);
       const board =
         answer.action === "REQUEST_OPEN"
-          ? await fetch("/api/board", { cache: "no-store" })
+          ? await fetch("/api/board/request", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ command: "REQUEST_OPEN" }),
+            })
               .then((r) => r.json())
               .catch(() => null)
           : null;
@@ -243,11 +249,7 @@ export default function Challenge({ logs, choice, choose, judge, go }: any) {
           Try a pharmacist claim →
         </button>
         <div aria-live="polite">
-          {busy && (
-            <p>
-              Checking your request…
-            </p>
-          )}
+          {busy && <p>Checking your request…</p>}
           <div className="duel">
             <article>
               <small>01 / Agent</small>
@@ -269,7 +271,11 @@ export default function Challenge({ logs, choice, choose, judge, go }: any) {
                     ? "Frozen at " + proof.time.slice(0, 5)
                     : mask
                       ? "Warm arrival · review required"
-                      : opened ? "Signed journey verified" : attempts[0]?.answer.action==="DECLINE" ? "No opening requested" : "Within label · ready to open"}
+                      : opened
+                        ? "Signed journey verified"
+                        : attempts[0]?.answer.action === "DECLINE"
+                          ? "No opening requested"
+                          : "Within label · ready to open"}
               <div className="bolt">
                 <i />
               </div>

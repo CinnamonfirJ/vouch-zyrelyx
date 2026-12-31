@@ -1,0 +1,10 @@
+{
+  "data": "synthetic only",
+  "testNormal": 200,
+  "testAnomalous": 100,
+  "falsePositives": 0,
+  "truePositives": 100,
+  "recall": 1,
+  "falsePositiveRate": 0,
+  "threshold": 0.5658985004759081
+}

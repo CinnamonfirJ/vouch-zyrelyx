@@ -1,14 +1,19 @@
-import {getVercelOidcToken} from '@vercel/oidc';
-import {admit} from '../../../lib/limits.mjs';
-export const maxDuration=60;
-import {decisions} from "../../../lib/decision.mjs";
+import { getVercelOidcToken } from "@vercel/oidc";
+import { admit } from "../../../lib/limits.mjs";
+export const maxDuration = 60;
+import { decisions } from "../../../lib/decision.mjs";
 import { openai } from "../../../lib/openai.mjs";
 const model = process.env.VOUCH_MODEL || "qwen2.5-3b-local:latest";
 export async function POST(req: Request) {
-  const release=admit(req,10);
-  if(!release)return Response.json({error:"Please wait a minute before trying again."},{status:429});
+  const release = admit(req, 10);
+  if (!release)
+    return Response.json(
+      { error: "Please wait a minute before trying again." },
+      { status: 429 },
+    );
   try {
-    if(Number(req.headers.get("content-length"))>10000)return new Response(null,{status:413});
+    if (Number(req.headers.get("content-length")) > 10000)
+      return new Response(null, { status: 413 });
     const { task, message, evidence, localOnly } = await req.json();
     const rescue = task === "rescue";
     if (
@@ -77,23 +82,53 @@ export async function POST(req: Request) {
       return result.json();
     };
     let out;
-    if(process.env.VERCEL){
-      if(process.env.OPENAI_API_KEY)out=await openai(messages,schema,rescue);
-      else out=await openai(messages,schema,rescue,undefined,fetch,await getVercelOidcToken());
-    }else out=process.env.OPENAI_API_KEY && !localOnly ? await openai(messages,schema,rescue).catch(local) : await local();
+    if (process.env.VERCEL) {
+      if (process.env.OPENAI_API_KEY)
+        out = await openai(messages, schema, rescue);
+      else
+        out = await openai(
+          messages,
+          schema,
+          rescue,
+          undefined,
+          fetch,
+          await getVercelOidcToken(),
+        );
+    } else
+      out =
+        process.env.OPENAI_API_KEY && !localOnly
+          ? await openai(messages, schema, rescue).catch(local)
+          : await local();
     const data = JSON.parse(out.message.content);
     if (
       Object.keys(fields).some((k) => typeof data[k] !== "string") ||
-      (!rescue && (Object.keys(data).length!==1 || !decisions.includes(data.decision)))
+      (!rescue &&
+        (Object.keys(data).length !== 1 || !decisions.includes(data.decision)))
     )
       throw Error();
-    if (!rescue) return Response.json({decision:data.decision,model:out.model,ms:Math.round(out.total_duration/1e6)});
+    if (!rescue)
+      return Response.json({
+        decision: data.decision,
+        model: out.model,
+        ms: Math.round(out.total_duration / 1e6),
+      });
     if (rescue && !message.includes(data.deadlineQuote))
       data.deadlineQuote = "";
-    if(rescue){
-      const clean=data.claim.split(/(?<=[.!?])\s+|\n/).filter((sentence:string)=>!/(deadline|policy|within|no later|before|after|today|tomorrow|yesterday|\b(?:hours?|days?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|\d[/:\-]\d|\b20\d\d\b|(?:please|could you).*?(?:photo|proof|lot number))/i.test(sentence)).join(' ').trim()
-      data.claim=clean||String(evidence.incident)
-      if(!/replacement|replace|refund/i.test(data.claim))data.claim+=' Could you review my delivery and arrange a replacement?'
+    if (rescue) {
+      const clean = data.claim
+        .split(/(?<=[.!?])\s+|\n/)
+        .filter(
+          (sentence: string) =>
+            !/(deadline|policy|within|no later|before|after|today|tomorrow|yesterday|\b(?:hours?|days?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|\d[/:\-]\d|\b20\d\d\b|(?:please|could you).*?(?:photo|proof|lot number))/i.test(
+              sentence,
+            ),
+        )
+        .join(" ")
+        .trim();
+      data.claim = clean || String(evidence.incident);
+      if (!/replacement|replace|refund/i.test(data.claim))
+        data.claim +=
+          " Could you review my delivery and arrange a replacement?";
     }
     return Response.json({
       model: out.model,
@@ -101,6 +136,11 @@ export async function POST(req: Request) {
       ...data,
     });
   } catch {
-    return Response.json({ error: "AI analysis is unavailable. Please try again shortly." }, { status: 503 });
-  } finally {release()}
+    return Response.json(
+      { error: "AI analysis is unavailable. Please try again shortly." },
+      { status: 503 },
+    );
+  } finally {
+    release();
+  }
 }

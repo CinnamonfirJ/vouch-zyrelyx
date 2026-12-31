@@ -1,10 +1,18 @@
-import {uploadImage} from '../lib/photo-client';
+import {
+  claimBundle,
+  reportPayload,
+  download,
+  pdfReport,
+} from "../lib/report-client";
+import { load as loadEvidence } from "../lib/storage";
+import { uploadImage } from "../lib/photo-client";
 import { useState, useEffect, useRef } from "react";
 import { deadline, status } from "../lib/log.mjs";
 const products = [
   "Wegovy single-dose pen, cap on",
   "Zepbound single-dose pen or vial",
   "Ozempic or other product",
+  "Zepbound KwikPen or multi-dose vial",
 ];
 const events = [
   "Arrived warm",
@@ -49,6 +57,7 @@ export default function Rescue({
     [photo, image] = useState("");
   const [progress, stage] = useState(""),
     [remove, confirmRemoval] = useState(false);
+  const [places, setPlaces] = useState<any[]>([]);
   const confirmed = useRef(false);
   const generation = useRef(0),
     saved = useRef<any>(null),
@@ -102,21 +111,59 @@ export default function Rescue({
       }
       if (token !== generation.current) return;
       stage("Challenger · Checking proof and seller terms…");
+      for (const item of data.photos || []) {
+        const res = await fetch("/api/photo", {
+          method: "POST",
+          body: item.blob,
+        });
+        if (res.ok) {
+          const read = await res.json();
+          ocr += "\\n" + item.kind + ": " + read.text;
+        }
+      }
       const info = {
         incident: data.text,
         delivery: data.date,
         receipt: ocr || "No readable receipt",
+        followUp: data.followUp
+          ? "Write a follow-up asking for an update on the earlier claim."
+          : "",
+        missing: [
+          "box",
+          "ice_packs",
+          "thermometer",
+          "shipping_label",
+          "lot_number",
+        ].filter((k) => !data.photos?.some((p: any) => p.kind === k)),
       };
       update({ ...data, ocr, confidence });
       stage("Challenger & Rescuer · Checking proof and preparing a claim…");
-      const result = await fetch("/api/agent", {
+      const result = await fetch("/api/agents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          task: "rescue",
           localOnly: !data.sample,
-          message: data.policy,
-          evidence: info,
+          policy: data.policy,
+          notes: JSON.stringify(info),
+          missing: info.missing.map((k) => "Missing " + k + " photo"),
+          entries: [
+            {
+              seq: 1,
+              type: "incident",
+              time: Math.floor(Date.now() / 1000),
+              value: null,
+              source: "reported",
+              detail: data.text,
+            },
+            {
+              seq: 2,
+              type: "photo",
+              time: Math.floor(Date.now() / 1000),
+              value: null,
+              source: "photographed",
+              detail: ocr || "No readable image",
+            },
+          ],
         }),
       });
       if (!result.ok) throw Error();
@@ -128,6 +175,7 @@ export default function Rescue({
           confidence,
           analysis,
           claim: analysis.claim,
+          agentHold: analysis.hold,
           confirmed: confirmed.current,
         });
     } catch {
@@ -221,7 +269,7 @@ export default function Rescue({
               issue = String(f.get("issue")),
               hours = String(f.get("hours")),
               temp = String(f.get("temp")),
-              days = [28, 21, 0][product];
+              days = [28, 21, 0, 30][product];
             const left = days * 24 - Number(hours);
             const mask = judge(
               0,
@@ -246,6 +294,15 @@ export default function Rescue({
             update({
               text,
               result,
+              events: [
+                {
+                  seq: 1,
+                  time: Date.now(),
+                  type: "incident",
+                  text,
+                  source: "reported",
+                },
+              ],
               date,
               left: days ? Math.max(0, left) : null,
               days,
@@ -342,6 +399,125 @@ export default function Rescue({
           >
             Email a pharmacist
           </a>
+          <label>
+            Case status
+            <select
+              value={c.caseStatus || "open"}
+              onChange={(e) =>
+                update({
+                  ...c,
+                  caseStatus: e.target.value,
+                  events: [
+                    ...(c.events || []),
+                    {
+                      seq: (c.events?.length || 0) + 1,
+                      time: Date.now(),
+                      type: "status",
+                      value: e.target.value,
+                      source: "reported",
+                    },
+                  ],
+                })
+              }
+            >
+              {[
+                "open",
+                "replaced",
+                "refunded",
+                "cleared by pharmacist",
+                "refused",
+              ].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            disabled={!!progress}
+            onClick={() =>
+              run({
+                ...c,
+                followUp: true,
+                events: [
+                  ...(c.events || []),
+                  {
+                    seq: (c.events?.length || 0) + 1,
+                    time: Date.now(),
+                    type: "follow_up_draft",
+                    source: "reported",
+                  },
+                ],
+              })
+            }
+          >
+            Draft follow-up
+          </button>
+          {c.agentHold && (
+            <p>Evidence gaps need review before this case can be resolved.</p>
+          )}
+          <button
+            onClick={() =>
+              navigator.geolocation.getCurrentPosition(
+                async (p) => {
+                  try {
+                    const r = await fetch("/api/nearby", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        latitude: p.coords.latitude,
+                        longitude: p.coords.longitude,
+                      }),
+                    });
+                    if (!r.ok) throw Error();
+                    setPlaces((await r.json()).places);
+                  } catch {
+                    warn(
+                      "Nearby search unavailable. Contact your dispensing pharmacy.",
+                    );
+                  }
+                },
+                () => warn("Location access unavailable."),
+              )
+            }
+          >
+            Find nearby pharmacies
+          </button>
+          {places.length > 0 && (
+            <>
+              <p>Call to confirm storage and stock.</p>
+              {places.map((p, i) => (
+                <p key={i}>
+                  <a
+                    href={
+                      "https://www.openstreetmap.org/?mlat=" +
+                      p.latitude +
+                      "&mlon=" +
+                      p.longitude
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {p.name}
+                  </a>
+                  {p.phone && <a href={"tel:" + p.phone}>{p.phone}</a>}
+                </p>
+              ))}
+            </>
+          )}
+          <button
+            onClick={() =>
+              update({
+                ...c,
+                claim:
+                  "Delivery " +
+                  (c.date || "time unconfirmed") +
+                  ": " +
+                  c.text +
+                  ". Please contact the dispensing pharmacy and arrange suitable storage while the shipment is reviewed.",
+              })
+            }
+          >
+            Draft courier intervention
+          </button>
           <h3>Evidence review</h3>
           {c.ocr && (
             <details open>
@@ -358,9 +534,15 @@ export default function Rescue({
               </p>
               <small>
                 Rescuer · {c.analysis.model} ·{" "}
-                {(c.analysis.ms / 1000).toFixed(1)} s
+                {((c.analysis.ms || 0) / 1000).toFixed(1)} s
               </small>
             </>
+          )}
+          {c.analysis?.trace && (
+            <details>
+              <summary>Agent prompts, citations and checks</summary>
+              <pre>{JSON.stringify(c.analysis.trace, null, 2)}</pre>
+            </details>
           )}
           <p>
             Photograph the parcel, ice packs, thermometer beside the pen,
@@ -368,15 +550,112 @@ export default function Rescue({
           </p>
           <fieldset disabled={!!progress}>
             <label>
+              Additional evidence type
+              <select id="evidence-kind" defaultValue="box">
+                {[
+                  "box",
+                  "ice_packs",
+                  "thermometer",
+                  "shipping_label",
+                  "lot_number",
+                ].map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Add evidence photo
+              <input
+                type="file"
+                accept="image/*"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    const blob = await uploadImage(file),
+                      kind = (
+                        document.getElementById(
+                          "evidence-kind",
+                        ) as HTMLSelectElement
+                      ).value;
+                    update({
+                      ...c,
+                      analysis: null,
+                      photos: [...(c.photos || []), { kind, blob }],
+                    });
+                  } catch {
+                    warn("Could not read this image");
+                  }
+                }}
+              />
+            </label>
+            {(c.photos || []).map((p: any, i: number) => (
+              <p key={i}>
+                {p.kind}
+                <button
+                  onClick={() =>
+                    update({
+                      ...c,
+                      photos: c.photos.filter((_: any, j: number) => i !== j),
+                    })
+                  }
+                >
+                  Remove photo
+                </button>
+              </p>
+            ))}
+            <label>
+              Read seller policy photo
+              <input
+                type="file"
+                accept="image/*"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  try {
+                    const image = await uploadImage(f),
+                      r = await fetch("/api/photo", {
+                        method: "POST",
+                        body: image,
+                      });
+                    if (!r.ok) throw Error();
+                    const d = await r.json();
+                    update({
+                      ...c,
+                      policy: d.text,
+                      confirmed: false,
+                      analysis: null,
+                    });
+                    warn(
+                      "Check the extracted policy against the image before confirming the deadline.",
+                    );
+                  } catch {
+                    warn(
+                      "Policy extraction unavailable. Paste the policy text.",
+                    );
+                  }
+                }}
+              />
+            </label>
+            <label>
               Delivery photo
               <input
                 type="file"
                 accept="image/*"
-                onChange={async e=>{
- const file=e.target.files?.[0];if(!file)return;
- try{update({...c,analysis:null,ocr:null,photo:await uploadImage(file)})}
- catch{warn("Could not read this photo. Choose a JPG or PNG.")}
- }}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    update({
+                      ...c,
+                      analysis: null,
+                      ocr: null,
+                      photo: await uploadImage(file),
+                    });
+                  } catch {
+                    warn("Could not read this photo. Choose a JPG or PNG.");
+                  }
+                }}
               />
             </label>
             {photo && (
@@ -470,7 +749,99 @@ export default function Rescue({
           >
             Open email draft
           </a>
-          <button onClick={() => window.print()}>Print / Save PDF</button>
+          <button
+            onClick={async () => {
+              try {
+                download(
+                  await pdfReport(await reportPayload(c)),
+                  "vouch-report.pdf",
+                );
+              } catch {
+                warn("Could not build the PDF");
+              }
+            }}
+          >
+            Download PDF report
+          </button>
+          <button
+            onClick={async () => {
+              try {
+                const files = await claimBundle(c);
+                const bundle = new File([files.zip], "vouch-claim.zip", {
+                  type: "application/zip",
+                });
+                if (navigator.canShare?.({ files: [bundle] }))
+                  await navigator.share({
+                    files: [bundle],
+                    title: "Vouch claim",
+                    text: c.claim,
+                  });
+                else download(bundle, "vouch-claim.zip");
+              } catch {
+                warn("Could not share claim. Download the report instead.");
+              }
+            }}
+          >
+            Share claim & evidence
+          </button>
+          <button
+            onClick={async () => {
+              try {
+                const payload = await reportPayload(c);
+                const r = await fetch("/api/reports", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "create", payload }),
+                });
+                if (!r.ok) throw Error();
+                update({ ...c, report: await r.json() });
+              } catch {
+                warn(
+                  "Cloud report unavailable. The PDF can still be downloaded.",
+                );
+              }
+            }}
+          >
+            Create private report link
+          </button>
+          {c.report && (
+            <>
+              <a
+                href={"/review/" + c.report.read}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open pharmacist report
+              </a>
+              <button
+                onClick={async () => {
+                  await navigator.clipboard.writeText(
+                    location.origin + "/review/" + c.report.read,
+                  );
+                  warn("Private report link copied.");
+                }}
+              >
+                Copy report link
+              </button>
+              <button
+                onClick={async () => {
+                  const r = await fetch("/api/reports", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "revoke",
+                      read: c.report.read,
+                      manage: c.report.manage,
+                    }),
+                  });
+                  if (r.ok) update({ ...c, report: null });
+                  else warn("Could not revoke the report.");
+                }}
+              >
+                Revoke report link
+              </button>
+            </>
+          )}
           {!c.sample &&
             (remove ? (
               <div>
