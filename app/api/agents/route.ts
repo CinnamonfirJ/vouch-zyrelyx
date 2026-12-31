@@ -42,7 +42,10 @@ export async function POST(req: Request) {
           (_: any, i: number) =>
             i % Math.max(1, Math.floor(rows.length / 12)) === 0,
         ),
-    ].slice(-18);
+    ]
+      .slice(-18)
+      // Hashes and signatures are verified in code. The model only needs the facts.
+      .map(({ hash, signature, prev_hash, device_id, shipment, ...fact }: any) => fact);
     const readings = rows.filter(
         (r) => r.type === "reading" && Number.isFinite(r.value),
       ),
