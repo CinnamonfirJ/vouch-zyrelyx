@@ -1,0 +1,12 @@
+wifi_local.h
+.toolchain/
+node_modules/
+.next/
+.pio/
+.env*
+!.env.example
+.vouch/
+*.tsbuildinfo
+out/
+docs/demo/page@*.webm
+

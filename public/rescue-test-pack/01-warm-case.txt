@@ -1,0 +1,13 @@
+Warm arrival with a 24-hour claim window
+Medicine: Wegovy single-dose pen, cap on
+Incident: Arrived warm
+Temperature: 18
+Hours out: 9
+Delivery time: 2026-12-30T14:30
+Upload receipt first: 01-warm-receipt.png
+Alternative photo: warm-delivery.png
+Policy to paste: Report temperature problems within 24 hours of delivery. Include a delivery photo, thermometer photo and lot number.
+Expected result: HOLD
+Expected deadline: 2026-12-31 14:30
+Evidence gap: Lot-number photo is missing.
+Example claim: My order VC-2048 arrived warm. I recorded 18 C beside the pen and the gel packs were melted. Please review the attached evidence and advise on a replacement.

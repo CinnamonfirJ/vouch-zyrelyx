@@ -1,0 +1,13 @@
+Positive control: nine hours at room temperature
+Medicine: Wegovy single-dose pen, cap on
+Incident: Left out
+Temperature: 22
+Hours out: 9
+Delivery time: leave blank
+Upload receipt first: none
+Alternative photo: left-out.png
+Policy to paste: Contact support if you have questions about storage. We assess replacement requests individually.
+Expected result: Within the limit as reported
+Expected deadline: No deadline. Do not invent one.
+Evidence gap: No delivery evidence is expected for a home-storage incident. A still photo cannot prove the full nine hours.
+Example claim: I left my capped pen out from 07:00 to 16:00 and recorded 22 C. Please review my storage record and advise on next steps.

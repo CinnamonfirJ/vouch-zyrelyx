@@ -1,0 +1,46 @@
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+from datetime import datetime,timedelta
+import json,html,zipfile,shutil
+root=Path(__file__).resolve().parents[1]
+dest=root/'public'/'rescue-test-pack'
+dest.mkdir(parents=True,exist_ok=True)
+src=Path(r'C:/Users/JESSE/.codex/generated_images/01a2c793-f4d0-7203-b1bf-668a10e4c8bb')
+photos={'warm-delivery.png':'exec-a5d8e6e5-c56d-4915-acd9-501c10485ba4.png','frozen-delivery.png':'exec-c003058f-716a-42e1-af5c-957ada8f43e7.png','left-out.png':'exec-845cb00b-d707-4c4d-9cb9-88d77b580443.png'}
+for out,source in photos.items():shutil.copy2(src/source,dest/out)
+cases=[
+ dict(id='01-warm',title='Warm arrival with a 24-hour claim window',product='Wegovy single-dose pen, cap on',incident='Arrived warm',temperature=18,hours=9,date='2026-12-30T14:30',order='VC-2048',photo='warm-delivery.png',result='HOLD',policy='Report temperature problems within 24 hours of delivery. Include a delivery photo, thermometer photo and lot number.',deadline='2026-12-31 14:30',missing='Lot-number photo is missing.',claim='My order VC-2048 arrived warm. I recorded 18 C beside the pen and the gel packs were melted. Please review the attached evidence and advise on a replacement.'),
+ dict(id='02-frozen',title='Possible freezing with natural policy wording',product='Zepbound single-dose pen or vial',incident='May have frozen',temperature=-1.4,hours=3,date='2026-12-30T06:45',order='VC-2051',photo='frozen-delivery.png',result='DO NOT USE',policy='Please report damaged or temperature-affected deliveries no later than one day after it was dropped off. Send your order reference, packaging photo and lot number.',deadline='2026-12-31 06:45',missing='Lot-number photo is missing.',claim='My order VC-2051 arrived with heavily frosted cold packs. The thermometer beside the pen read -1.4 C. Please review the evidence and arrange a replacement.'),
+ dict(id='03-left-out',title='Positive control: nine hours at room temperature',product='Wegovy single-dose pen, cap on',incident='Left out',temperature=22,hours=9,date='',order='HOME-09',photo='left-out.png',result='Within the limit as reported',policy='Contact support if you have questions about storage. We assess replacement requests individually.',deadline='No deadline. Do not invent one.',missing='No delivery evidence is expected for a home-storage incident. A still photo cannot prove the full nine hours.',claim='I left my capped pen out from 07:00 to 16:00 and recorded 22 C. Please review my storage record and advise on next steps.'),
+ dict(id='04-unknown',title='Unsupported product',product='Ozempic or other product',incident='Left out',temperature=22,hours=12,date='',order='HOME-12',photo='left-out.png',result='HOLD',policy='Please contact the dispensing pharmacy with the exact product name and storage history.',deadline='No deadline. Do not invent one.',missing='Exact product profile and verified rules are missing. The photo is a reusable training prop and does not prove the brand.',claim='I left my pen out overnight for twelve hours and recorded 22 C. Please confirm the exact storage requirements and advise on next steps.'),
+ dict(id='05-expired',title='Reported time limit exhausted',product='Zepbound single-dose pen or vial',incident='Left out',temperature=22,hours=505,date='',order='HOME-505',photo='left-out.png',result='HOLD',policy='All replacement requests are reviewed individually. Contact us with your storage record.',deadline='No deadline. Do not invent one.',missing='Photo shows nine hours only and contradicts the reported 505 hours. Additional history is needed.',claim='My cumulative storage record shows 505 hours out of refrigeration at about 22 C. Please review the record and advise whether a replacement is needed.'),
+ dict(id='06-missing',title='Late delivery with incomplete evidence',product='Wegovy single-dose pen, cap on',incident='Arrived late',temperature='',hours='',date='2026-12-29T10:00',order='VC-2057',photo='',result='HOLD',policy='Notify us within 24 hours of delivery with photographs of the parcel, ice packs, thermometer and lot number.',deadline='2026-12-30 10:00 (elapsed at pack creation)',missing='No photo, temperature, time out of refrigeration or lot number.',claim='My order VC-2057 arrived late. I do not have a temperature reading or complete photographs. Please advise what evidence you need to review a replacement request.')
+]
+font=lambda size:ImageFont.truetype('C:/Windows/Fonts/consola.ttf',size)
+for c in cases:
+ if not c['id'].startswith(('01','02','06')):continue
+ im=Image.new('RGB',(1160,830),'#ece9e2');d=ImageDraw.Draw(im)
+ d.rectangle((55,35,1105,795),fill='white')
+ lines=['NORTHBRIDGE DISPENSARY','DELIVERY RECORD / TEST FIXTURE','', 'Order: '+c['order'],'Delivered: '+c['date'].replace('T',' '),'Product: '+c['product'],'Temperature beside pen: '+str(c['temperature'] or 'NOT RECORDED')+' C','Packing: '+('melted gel packs' if c['id']=='01-warm' else 'frosted cold packs' if c['id']=='02-frozen' else 'not recorded'),'Lot number: NOT PHOTOGRAPHED','','Fictional record for Vouch upload testing']
+ for i,line in enumerate(lines):d.text((88,70+i*57),line,font=font(27 if i else 39),fill='#161c26')
+ c['receipt']=c['id']+'-receipt.png';im.save(dest/c['receipt'])
+ c['receipt_text']='\n'.join(lines)
+(dest/'cases.json').write_text(json.dumps(cases,indent=2),encoding='utf8')
+text=['VOUCH RESCUE TEST PACK','Created 30 December 2026. All orders, seller policies and evidence are fictional test fixtures.','',
+'START HERE','1. Open Rescue. Leave the built-in sample or delete your previous test case.','2. Select the medicine and incident. Copy the temperature and total hours below. Leave unknown fields empty.','3. Pick the delivery date and time exactly as shown (local browser time). Dates are fixed to match the photos.','4. Check my record. Upload ONE image, paste the seller policy, then click Analyze evidence & draft claim.','5. Start with the receipt image for reliable OCR. Try the photo next to compare extraction.','6. Confirm the quoted deadline and inspect the countdown. Review and edit the draft before opening email.','7. Delete case, confirm deletion, and reload to test persistence.','',
+'CURRENT APP LIMITS','The upload accepts one image at a time. Replacing it overwrites the previous photo.','Photo OCR reads visible text. It does not verify the pen, calculate its temperature from appearance or change the manual result.','The thermometer and note in the photos are visual test props. Receipt text is easier for OCR than LCD digits.','Policy text must be pasted. Uploading a policy image alone does not fill the policy field.','A personal case currently uses local Ollama for analysis. A missing model leaves an editable draft.','Late/expired countdowns are expected when using the fixed historic dates. To test a live countdown use a recent local delivery time and note that it differs from the fixture receipt.','Expected results below describe the current draft rules in this app, not clinical clearance.','']
+for c in cases:
+ block=[c['title'],f"Medicine: {c['product']}",f"Incident: {c['incident']}",f"Temperature: {c['temperature'] if c['temperature']!='' else 'leave blank'}",f"Hours out: {c['hours'] if c['hours']!='' else 'leave blank'}",f"Delivery time: {c['date'] or 'leave blank'}",f"Upload receipt first: {c.get('receipt','none')}",f"Alternative photo: {c['photo'] or 'none'}",f"Policy to paste: {c['policy']}",f"Expected result: {c['result']}",f"Expected deadline: {c['deadline']}",f"Evidence gap: {c['missing']}",f"Example claim: {c['claim']}",'']
+ (dest/(c['id']+'-case.txt')).write_text('\n'.join(block),encoding='utf8');text+=block
+guide='\n'.join(text)
+(dest/'START-HERE.txt').write_text(guide,encoding='utf8')
+cards=''
+for c in cases:
+ links=' '.join('<a href="'+html.escape(c[k])+'" download>Download '+k+'</a>' for k in ['receipt','photo'] if c.get(k))
+ cards+='<section><h2>'+html.escape(c['title'])+'</h2>'+links+'<pre>'+html.escape((dest/(c['id']+'-case.txt')).read_text(encoding='utf8'))+'</pre></section>'
+(dest/'index.html').write_text('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Vouch Rescue test pack</title><style>body{max-width:950px;margin:35px auto;padding:0 18px;font:16px/1.6 system-ui;background:#fafaf8;color:#152134}section{background:white;border:1px solid #dde2ea;border-radius:18px;padding:24px;margin:25px 0}pre{white-space:pre-wrap}a{display:inline-block;margin:8px 20px 8px 0;color:#2455cf}</style><h1>Rescue test pack</h1><p>Six fictional cases with matching upload files.</p><a href="/rescue-test-pack.zip" download>Download everything (ZIP)</a><a href="START-HERE.txt">Instructions and current limits</a>'+cards,encoding='utf8')
+(dest/'prompts.txt').write_text('Built-in image generation used for warm-delivery.png (18.0 C, VC-2048, melted packs), frozen-delivery.png (-1.4 C, VC-2051, frosted packs) and left-out.png (22.0 C, 07:00 to 16:00). Photorealistic home evidence photos, training pens, no real branding. Receipt PNGs are deterministic graphics generated with Pillow from cases.json.',encoding='utf8')
+with zipfile.ZipFile(root/'public'/'rescue-test-pack.zip','w',zipfile.ZIP_DEFLATED) as archive:
+ for f in dest.iterdir():archive.write(f,'rescue-test-pack/'+f.name)
+print(dest)
+

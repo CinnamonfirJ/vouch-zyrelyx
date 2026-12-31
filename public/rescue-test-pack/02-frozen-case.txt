@@ -1,0 +1,13 @@
+Possible freezing with natural policy wording
+Medicine: Zepbound single-dose pen or vial
+Incident: May have frozen
+Temperature: -1.4
+Hours out: 3
+Delivery time: 2026-12-30T06:45
+Upload receipt first: 02-frozen-receipt.png
+Alternative photo: frozen-delivery.png
+Policy to paste: Please report damaged or temperature-affected deliveries no later than one day after it was dropped off. Send your order reference, packaging photo and lot number.
+Expected result: DO NOT USE
+Expected deadline: 2026-12-31 06:45
+Evidence gap: Lot-number photo is missing.
+Example claim: My order VC-2051 arrived with heavily frosted cold packs. The thermometer beside the pen read -1.4 C. Please review the evidence and arrange a replacement.

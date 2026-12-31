@@ -1,0 +1,13 @@
+Late delivery with incomplete evidence
+Medicine: Wegovy single-dose pen, cap on
+Incident: Arrived late
+Temperature: leave blank
+Hours out: leave blank
+Delivery time: 2026-12-29T10:00
+Upload receipt first: 06-missing-receipt.png
+Alternative photo: none
+Policy to paste: Notify us within 24 hours of delivery with photographs of the parcel, ice packs, thermometer and lot number.
+Expected result: HOLD
+Expected deadline: 2026-12-30 10:00 (elapsed at pack creation)
+Evidence gap: No photo, temperature, time out of refrigeration or lot number.
+Example claim: My order VC-2057 arrived late. I do not have a temperature reading or complete photographs. Please advise what evidence you need to review a replacement request.

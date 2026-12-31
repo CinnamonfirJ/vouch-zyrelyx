@@ -1,0 +1,1 @@
+Built-in image generation used for warm-delivery.png (18.0 C, VC-2048, melted packs), frozen-delivery.png (-1.4 C, VC-2051, frosted packs) and left-out.png (22.0 C, 07:00 to 16:00). Photorealistic home evidence photos, training pens, no real branding. Receipt PNGs are deterministic graphics generated with Pillow from cases.json.

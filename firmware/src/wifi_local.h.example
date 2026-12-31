@@ -1,0 +1,2 @@
+#define VOUCH_SSID "Vouch-bench-test-only"
+#define VOUCH_PASSWORD "example-only"

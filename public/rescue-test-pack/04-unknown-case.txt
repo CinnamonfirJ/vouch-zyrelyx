@@ -1,0 +1,13 @@
+Unsupported product
+Medicine: Ozempic or other product
+Incident: Left out
+Temperature: 22
+Hours out: 12
+Delivery time: leave blank
+Upload receipt first: none
+Alternative photo: left-out.png
+Policy to paste: Please contact the dispensing pharmacy with the exact product name and storage history.
+Expected result: HOLD
+Expected deadline: No deadline. Do not invent one.
+Evidence gap: Exact product profile and verified rules are missing. The photo is a reusable training prop and does not prove the brand.
+Example claim: I left my pen out overnight for twelve hours and recorded 22 C. Please confirm the exact storage requirements and advise on next steps.

@@ -1,0 +1,13 @@
+Reported time limit exhausted
+Medicine: Zepbound single-dose pen or vial
+Incident: Left out
+Temperature: 22
+Hours out: 505
+Delivery time: leave blank
+Upload receipt first: none
+Alternative photo: left-out.png
+Policy to paste: All replacement requests are reviewed individually. Contact us with your storage record.
+Expected result: HOLD
+Expected deadline: No deadline. Do not invent one.
+Evidence gap: Photo shows nine hours only and contradicts the reported 505 hours. Additional history is needed.
+Example claim: My cumulative storage record shows 505 hours out of refrigeration at about 22 C. Please review the record and advise whether a replacement is needed.

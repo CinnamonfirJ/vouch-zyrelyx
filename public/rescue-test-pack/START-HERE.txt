@@ -1,0 +1,104 @@
+VOUCH RESCUE TEST PACK
+Created 30 December 2026. All orders, seller policies and evidence are fictional test fixtures.
+
+START HERE
+1. Open Rescue. Leave the built-in sample or delete your previous test case.
+2. Select the medicine and incident. Copy the temperature and total hours below. Leave unknown fields empty.
+3. Pick the delivery date and time exactly as shown (local browser time). Dates are fixed to match the photos.
+4. Check my record. Upload ONE image, paste the seller policy, then click Analyze evidence & draft claim.
+5. Start with the receipt image for reliable OCR. Try the photo next to compare extraction.
+6. Confirm the quoted deadline and inspect the countdown. Review and edit the draft before opening email.
+7. Delete case, confirm deletion, and reload to test persistence.
+
+CURRENT APP LIMITS
+The upload accepts one image at a time. Replacing it overwrites the previous photo.
+Photo OCR reads visible text. It does not verify the pen, calculate its temperature from appearance or change the manual result.
+The thermometer and note in the photos are visual test props. Receipt text is easier for OCR than LCD digits.
+Policy text must be pasted. Uploading a policy image alone does not fill the policy field.
+A personal case currently uses local Ollama for analysis. A missing model leaves an editable draft.
+Late/expired countdowns are expected when using the fixed historic dates. To test a live countdown use a recent local delivery time and note that it differs from the fixture receipt.
+Expected results below describe the current draft rules in this app, not clinical clearance.
+
+Warm arrival with a 24-hour claim window
+Medicine: Wegovy single-dose pen, cap on
+Incident: Arrived warm
+Temperature: 18
+Hours out: 9
+Delivery time: 2026-12-30T14:30
+Upload receipt first: 01-warm-receipt.png
+Alternative photo: warm-delivery.png
+Policy to paste: Report temperature problems within 24 hours of delivery. Include a delivery photo, thermometer photo and lot number.
+Expected result: HOLD
+Expected deadline: 2026-12-31 14:30
+Evidence gap: Lot-number photo is missing.
+Example claim: My order VC-2048 arrived warm. I recorded 18 C beside the pen and the gel packs were melted. Please review the attached evidence and advise on a replacement.
+
+Possible freezing with natural policy wording
+Medicine: Zepbound single-dose pen or vial
+Incident: May have frozen
+Temperature: -1.4
+Hours out: 3
+Delivery time: 2026-12-30T06:45
+Upload receipt first: 02-frozen-receipt.png
+Alternative photo: frozen-delivery.png
+Policy to paste: Please report damaged or temperature-affected deliveries no later than one day after it was dropped off. Send your order reference, packaging photo and lot number.
+Expected result: DO NOT USE
+Expected deadline: 2026-12-31 06:45
+Evidence gap: Lot-number photo is missing.
+Example claim: My order VC-2051 arrived with heavily frosted cold packs. The thermometer beside the pen read -1.4 C. Please review the evidence and arrange a replacement.
+
+Positive control: nine hours at room temperature
+Medicine: Wegovy single-dose pen, cap on
+Incident: Left out
+Temperature: 22
+Hours out: 9
+Delivery time: leave blank
+Upload receipt first: none
+Alternative photo: left-out.png
+Policy to paste: Contact support if you have questions about storage. We assess replacement requests individually.
+Expected result: Within the limit as reported
+Expected deadline: No deadline. Do not invent one.
+Evidence gap: No delivery evidence is expected for a home-storage incident. A still photo cannot prove the full nine hours.
+Example claim: I left my capped pen out from 07:00 to 16:00 and recorded 22 C. Please review my storage record and advise on next steps.
+
+Unsupported product
+Medicine: Ozempic or other product
+Incident: Left out
+Temperature: 22
+Hours out: 12
+Delivery time: leave blank
+Upload receipt first: none
+Alternative photo: left-out.png
+Policy to paste: Please contact the dispensing pharmacy with the exact product name and storage history.
+Expected result: HOLD
+Expected deadline: No deadline. Do not invent one.
+Evidence gap: Exact product profile and verified rules are missing. The photo is a reusable training prop and does not prove the brand.
+Example claim: I left my pen out overnight for twelve hours and recorded 22 C. Please confirm the exact storage requirements and advise on next steps.
+
+Reported time limit exhausted
+Medicine: Zepbound single-dose pen or vial
+Incident: Left out
+Temperature: 22
+Hours out: 505
+Delivery time: leave blank
+Upload receipt first: none
+Alternative photo: left-out.png
+Policy to paste: All replacement requests are reviewed individually. Contact us with your storage record.
+Expected result: HOLD
+Expected deadline: No deadline. Do not invent one.
+Evidence gap: Photo shows nine hours only and contradicts the reported 505 hours. Additional history is needed.
+Example claim: My cumulative storage record shows 505 hours out of refrigeration at about 22 C. Please review the record and advise whether a replacement is needed.
+
+Late delivery with incomplete evidence
+Medicine: Wegovy single-dose pen, cap on
+Incident: Arrived late
+Temperature: leave blank
+Hours out: leave blank
+Delivery time: 2026-12-29T10:00
+Upload receipt first: 06-missing-receipt.png
+Alternative photo: none
+Policy to paste: Notify us within 24 hours of delivery with photographs of the parcel, ice packs, thermometer and lot number.
+Expected result: HOLD
+Expected deadline: 2026-12-30 10:00 (elapsed at pack creation)
+Evidence gap: No photo, temperature, time out of refrigeration or lot number.
+Example claim: My order VC-2057 arrived late. I do not have a temperature reading or complete photographs. Please advise what evidence you need to review a replacement request.
