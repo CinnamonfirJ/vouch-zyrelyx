@@ -1,3 +1,4 @@
+import {uploadImage} from '../lib/photo-client';
 import { useState, useEffect, useRef } from "react";
 import { deadline, status } from "../lib/log.mjs";
 const products = [
@@ -371,14 +372,11 @@ export default function Rescue({
               <input
                 type="file"
                 accept="image/*"
-                onChange={(e) =>
-                  update({
-                    ...c,
-                    analysis: null,
-                    ocr: null,
-                    photo: e.target.files?.[0],
-                  })
-                }
+                onChange={async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{update({...c,analysis:null,ocr:null,photo:await uploadImage(file)})}
+ catch{warn("Could not read this photo. Choose a JPG or PNG.")}
+ }}
               />
             </label>
             {photo && (

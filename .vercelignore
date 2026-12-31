@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.toolchain
+.vouch
+.env*
+docs/demo
+assets
+tests
+firmware/.pio
+

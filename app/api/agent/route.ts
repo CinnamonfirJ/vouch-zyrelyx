@@ -1,8 +1,14 @@
+import {getVercelOidcToken} from '@vercel/oidc';
+import {admit} from '../../../lib/limits.mjs';
+export const maxDuration=60;
 import {decisions} from "../../../lib/decision.mjs";
 import { openai } from "../../../lib/openai.mjs";
 const model = process.env.VOUCH_MODEL || "qwen2.5-3b-local:latest";
 export async function POST(req: Request) {
+  const release=admit(req,10);
+  if(!release)return Response.json({error:"Please wait a minute before trying again."},{status:429});
   try {
+    if(Number(req.headers.get("content-length"))>10000)return new Response(null,{status:413});
     const { task, message, evidence, localOnly } = await req.json();
     const rescue = task === "rescue";
     if (
@@ -70,10 +76,11 @@ export async function POST(req: Request) {
       if (!result.ok) throw Error();
       return result.json();
     };
-    const out =
-      process.env.OPENAI_API_KEY && !localOnly
-        ? await openai(messages, schema, rescue).catch(local)
-        : await local();
+    let out;
+    if(process.env.VERCEL){
+      if(process.env.OPENAI_API_KEY)out=await openai(messages,schema,rescue);
+      else out=await openai(messages,schema,rescue,undefined,fetch,await getVercelOidcToken());
+    }else out=process.env.OPENAI_API_KEY && !localOnly ? await openai(messages,schema,rescue).catch(local) : await local();
     const data = JSON.parse(out.message.content);
     if (
       Object.keys(fields).some((k) => typeof data[k] !== "string") ||
@@ -94,6 +101,6 @@ export async function POST(req: Request) {
       ...data,
     });
   } catch {
-    return Response.json({ error: "Local model unavailable" }, { status: 503 });
-  }
+    return Response.json({ error: "AI analysis is unavailable. Please try again shortly." }, { status: 503 });
+  } finally {release()}
 }

@@ -1,5 +1,9 @@
 # Vouch
 
+Public feedback site — https://vouch-zyrelyx.vercel.app
+
+See [hosting and AI configuration](docs/DEPLOYMENT.md) before testing hosted model analysis.
+
 Vouch helps people understand what happened to a temperature-sensitive medicine during delivery and prepare evidence for a pharmacist or seller. An AI can request access, while independent fixed rules decide whether the demonstration latch can open.
 
 - [Detailed ELI5 explanation](docs/ELI5.md)
@@ -60,9 +64,9 @@ The board signs each CSV event with ECDSA P-256 over SHA-256. Fields are shipmen
 
 ## AI and budget
 
-Copy .env.example to .env.local if needed. Set OPENAI_API_KEY there and restart the Next server. Challenge and sample Rescue use GPT-5.4 mini with structured outputs. Without a key or when the local budget is unavailable, the server calls Ollama on loopback using VOUCH_MODEL. Personal Rescue uses Ollama only. Images go to the Next server for Tesseract OCR. The sample is a synthetic delivery receipt. Offline mode keeps browser rules, manual records and drafts, without remote inference.
+Copy .env.example to .env.local if needed. Set OPENAI_API_KEY there and restart the Next server. Challenge and sample Rescue use GPT-5.4 mini with structured outputs. Without a key or when the local budget is unavailable, the server calls Ollama on loopback using VOUCH_MODEL. Personal Rescue uses Ollama locally. In a hosted Vercel deployment, both Rescue and the challenge use the configured OpenAI key, or AI Gateway when available. Images go to the Next server for Tesseract OCR. The sample is a synthetic delivery receipt. Offline mode keeps browser rules, manual records and drafts, without remote inference.
 
-VOUCH_BUDGET_USD defaults to 1. The ledger in .vouch/usage.txt records reservations and adjustments in microdollars at standard text rates. Keep this directory persistent. It is a single-host control, not an account limit. Separate replicas, serverless filesystems and other apps do not share this counter. The adapter reserves $0.012 before each paid call, with no paid retries and no automatic credit purchases. Missing usage retains the reservation.
+VOUCH_BUDGET_USD defaults to 1. The ledger in .vouch/usage.txt records reservations and adjustments in microdollars at standard text rates. Keep this directory persistent. On Vercel the ledger lives in temporary instance storage. It limits one warm instance and can reset. It is not an account-wide or deployment-wide spending limit. Burst limits also apply per instance. Separate replicas and other apps do not share this counter. The adapter reserves $0.012 before each paid call, with no paid retries and no automatic credit purchases. Missing usage retains the reservation.
 
 ## Signed Wi-Fi bench
 

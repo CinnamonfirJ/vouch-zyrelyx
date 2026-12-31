@@ -1,5 +1,6 @@
 wifi_local.h
 .toolchain/
+.vercel/
 node_modules/
 .next/
 .pio/
@@ -9,4 +10,3 @@ node_modules/
 *.tsbuildinfo
 out/
 docs/demo/page@*.webm
-
