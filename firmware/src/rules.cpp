@@ -1,4 +1,7 @@
 #include "rules.h"
+extern "C" int may_open(int mask, int inspection) {
+  return inspection ? mask == WarmArrival : mask == 0;
+}
 extern "C" int judge(int previous, int temperature, int elapsed, int remaining, int arrival, int flags) {
   int result = previous | flags;
   if (elapsed < 0 || elapsed > 120) result |= Gap;

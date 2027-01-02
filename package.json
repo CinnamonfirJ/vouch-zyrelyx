@@ -6,7 +6,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "test": "node --test tests/*.test.mjs",
-    "wasm": "python -m ziglang c++ -target wasm32-freestanding -nostdlib -Wl,--no-entry -Wl,--export=judge -Oz firmware/src/rules.cpp -o public/rules.wasm"
+    "wasm": "python -m ziglang c++ -target wasm32-freestanding -nostdlib -Wl,--no-entry -Wl,--export=judge -Wl,--export=may_open -Oz firmware/src/rules.cpp -o public/rules.wasm"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",

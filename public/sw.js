@@ -1,4 +1,4 @@
-const name = "vouch-shell-v3";
+const name = "vouch-shell-v4";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     (async () => {
@@ -29,7 +29,7 @@ self.addEventListener("install", (e) =>
   ),
 );
 self.addEventListener("activate", (e) =>
-  e.waitUntil(caches.delete("vouch-shell-v2").then(() => self.clients.claim())),
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith("vouch-shell-") && key !== name).map(key => caches.delete(key)))).then(() => self.clients.claim())),
 );
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);

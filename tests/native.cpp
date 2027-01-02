@@ -1,5 +1,9 @@
 #include "../firmware/src/rules.h"
 int main(){
+  for(int flags=0;flags<512;flags++){
+    if(may_open(flags,0)!=(flags==0))return 10;
+    if(may_open(flags,1)!=(flags==WarmArrival))return 11;
+  }
   int mask=0;
   int trip[]={400,200,-140,-120,-40,200,400,500};
   for(int t:trip)

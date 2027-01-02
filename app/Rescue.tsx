@@ -6,6 +6,7 @@ import {
 } from "../lib/report-client";
 import { load as loadEvidence } from "../lib/storage";
 import { uploadImage } from "../lib/photo-client";
+import { readReview } from "../lib/review-stream.mjs";
 import { useState, useEffect, useRef } from "react";
 import { deadline, status } from "../lib/log.mjs";
 const products = [
@@ -97,6 +98,7 @@ export default function Rescue({
     warn("");
     let ocr = "",
       confidence = 0;
+    const readableKinds: string[] = [];
     try {
       if (data.photo) {
         stage("Keeper · Reading delivery evidence…");
@@ -108,6 +110,7 @@ export default function Rescue({
         const extracted = await res.json();
         ocr = extracted.text;
         confidence = extracted.confidence;
+        if (ocr.trim()) readableKinds.push("delivery");
       }
       if (token !== generation.current) return;
       stage("Challenger · Checking proof and seller terms…");
@@ -119,6 +122,7 @@ export default function Rescue({
         if (res.ok) {
           const read = await res.json();
           ocr += "\\n" + item.kind + ": " + read.text;
+          if (read.text?.trim()) readableKinds.push(item.kind);
         }
       }
       const info = {
@@ -128,24 +132,21 @@ export default function Rescue({
         followUp: data.followUp
           ? "Write a follow-up asking for an update on the earlier claim."
           : "",
-        missing: [
-          "box",
-          "ice_packs",
-          "thermometer",
-          "shipping_label",
-          "lot_number",
-        ].filter((k) => !data.photos?.some((p: any) => p.kind === k)),
       };
       update({ ...data, ocr, confidence });
       stage("Challenger & Rescuer · Checking proof and preparing a claim…");
       const result = await fetch("/api/agents", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
         body: JSON.stringify({
+          task: "rescue",
           localOnly: !data.sample,
           policy: data.policy,
           notes: JSON.stringify(info),
-          missing: info.missing.map((k) => "Missing " + k + " photo"),
+          deliveredAt: data.date && Number.isFinite(Date.parse(data.date)) ? new Date(data.date).toISOString() : "",
+          followUp: !!data.followUp,
+          previousClaim: data.claim || "",
+          availableEvidence: readableKinds,
           entries: [
             {
               seq: 1,
@@ -163,11 +164,21 @@ export default function Rescue({
               source: "photographed",
               detail: ocr || "No readable image",
             },
+            {
+              seq: 3,
+              type: "delivery_time",
+              source: "reported",
+              detail: data.date ? "Reported delivery: " + data.date : "Delivery time not supplied",
+            },
           ],
         }),
       });
       if (!result.ok) throw Error();
-      const analysis = await result.json();
+      const analysis = await readReview(result, (event: any) => {
+        if (token !== generation.current) return;
+        if (event.kind === "tool") stage("Tool completed · " + event.tool.replaceAll("_", " "));
+        if (event.kind === "progress") stage(event.role + " · " + event.action + (event.model ? " · " + event.model : ""));
+      });
       if (token === generation.current)
         update({
           ...data,
@@ -176,6 +187,8 @@ export default function Rescue({
           analysis,
           claim: analysis.claim,
           agentHold: analysis.hold,
+          caseStatus: ["replaced", "refunded", "refused", "cleared by pharmacist", "submitted"].includes(data.caseStatus) ? data.caseStatus : "drafted",
+          events: [...(data.events || []), { seq: (data.events?.length || 0) + 1, time: Date.now(), type: "analysis_complete", source: "server", model: analysis.model }],
           confirmed: confirmed.current,
         });
     } catch {
@@ -224,14 +237,25 @@ export default function Rescue({
     set(data);
     run(data);
   }
+  async function addExampleLot() {
+    if (!c?.sample || progress) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 920; canvas.height = 280;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "white"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#121924"; ctx.font = "bold 36px monospace";
+    ["VOUCH DELIVERY TEST", "Order: VC-2048", "Lot number: VCH-DEMO-104", "Evidence supplied for the sample case"].forEach((text, i) => ctx.fillText(text, 24, 52 + i * 61));
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve));
+    if (blob) await run({ ...c, photos: [...(c.photos || []).filter((p: any) => p.kind !== "lot_number"), { kind: "lot_number", blob }] });
+  }
   useEffect(() => {
     if (sample) example();
   }, [sample]);
   const limit =
-      deadline(c?.analysis?.deadlineQuote || "") || deadline(c?.policy || ""),
+      c?.analysis?.deadline || deadline(c?.policy || ""),
     seconds =
-      limit && c?.date
-        ? Math.ceil((Date.parse(c.date) + limit.hours * 3600000 - time) / 1000)
+      limit?.hours && c?.date
+        ? Math.ceil(((limit.dueAt ? Date.parse(limit.dueAt) : Date.parse(c.date) + limit.hours * 3600000) - time) / 1000)
         : 0;
   return (
     <section className="panel">
@@ -422,6 +446,8 @@ export default function Rescue({
             >
               {[
                 "open",
+                "drafted",
+                "submitted",
                 "replaced",
                 "refunded",
                 "cleared by pharmacist",
@@ -532,10 +558,25 @@ export default function Rescue({
               <p>
                 <b>Challenger</b> · {c.analysis.missing}
               </p>
+              {c.sample && !(c.photos || []).some((p: any) => p.kind === "lot_number") && <button disabled={!!progress} onClick={addExampleLot}>Add requested lot evidence</button>}
               <small>
                 Rescuer · {c.analysis.model} ·{" "}
                 {((c.analysis.ms || 0) / 1000).toFixed(1)} s
               </small>
+              <ol className="agent-flow" aria-label="Agent review steps">
+                {(c.analysis.findings || []).map((f: any, i: number) => (
+                  <li key={i}>
+                    <b>{f.role}{f.round > 1 ? " · revised" : ""}</b>
+                    <p>{f.summary}</p>
+                    <small>{f.model} · entries {(f.citations || []).join(", ")}</small>
+                    {(f.evidence || []).map((e: any, n: number) => <blockquote key={n}>Entry {e.seq}: “{e.quote}”</blockquote>)}
+                  </li>
+                ))}
+              </ol>
+              <details>
+                <summary>Tools executed · {(c.analysis.trace || []).filter((t: any) => t.kind === "tool").length}</summary>
+                {(c.analysis.trace || []).filter((t: any) => t.kind === "tool").map((t: any, i: number) => <div key={i}><b>{t.tool}</b><pre>{JSON.stringify(t.result, null, 2)}</pre></div>)}
+              </details>
             </>
           )}
           {c.analysis?.trace && (
@@ -596,6 +637,7 @@ export default function Rescue({
                   onClick={() =>
                     update({
                       ...c,
+                      analysis: null,
                       photos: c.photos.filter((_: any, j: number) => i !== j),
                     })
                   }
@@ -702,7 +744,7 @@ export default function Rescue({
               />
             </label>
           </fieldset>
-          {limit && c.date ? (
+          {limit?.hours && limit.anchor === "delivery" && c.date ? (
             <>
               <p>“{limit.quote}”</p>
               {c.confirmed ? (
@@ -728,7 +770,7 @@ export default function Rescue({
               )}
             </>
           ) : (
-            <p>No confirmed deadline. Report the issue today.</p>
+            <p>{limit?.reason || "No delivery-based reporting deadline confirmed. Check the applicable terms with the seller."}</p>
           )}
           <fieldset disabled={!!progress}>
             <label>

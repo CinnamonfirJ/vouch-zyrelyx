@@ -14,7 +14,7 @@ No model credential is sent to the browser. The source repository excludes .env.
 
 Store OPENAI_API_KEY as a sensitive production environment variable in this Vercel project, then redeploy. Local setup can use .env.local. Never commit the key.
 
-VOUCH_BUDGET_USD defaults to 1. In a serverless deployment the temporary ledger limits one warm instance and resets when that instance is replaced. It is not a shared or guaranteed overall spending cap. Per-instance burst and concurrency checks reduce accidental repeats. Use the provider's balance and billing settings to control account spending. No automatic top-up is configured by this code.
+VOUCH_BUDGET_USD defaults to 1. When Supabase is configured on Vercel, reservations and usage adjustments use the atomic reserve_vouch_budget database function. Without that configuration the ledger uses instance-local temporary storage and can reset. Per-instance burst and concurrency checks also apply. The cap covers this application's recorded calls, not other applications using the key. No automatic top-up is configured.
 
 ## Deploy source changes
 
@@ -24,7 +24,11 @@ This deployment was uploaded using Vercel CLI. Automatic GitHub deployment was n
 
 ## Verify
 
-Run python tests/deployed.py https://vouch-zyrelyx.vercel.app to test actual public receipt OCR, a structured challenge decision and a generated Rescue claim. A missing or unfunded model credential will cause the model checks to fail. Do not treat a successful build or a working homepage as proof of live inference.
+Run python tests/deployed.py https://vouch-zyrelyx.vercel.app --allow-paid to test public OCR and live model integration. This is opt-in and spends inference credit. npm test uses injected provider fixtures and makes no paid calls. Do not treat a successful build or a working homepage as proof of live inference.
+
+Rescue streams NDJSON progress from /api/agents, with a final checked result. It permits at most four model calls with ten-second timeouts. Deadline calculations require an explicit delivery-based policy window and a timezone-bearing delivery timestamp. Unsupported business-day and conflicting windows remain unconfirmed.
+
+The optional public board panel reads a registered, approved device from VOUCH_PUBLIC_DEVICE_ID and verifies its signed relay snapshot. Opening requests name that exact device and shipment. Deploy the updated firmware as well as the site: its relay nonce now carries the shipment ID, so an older firmware build intentionally will not act on the new relay requests.
 
 Uploads are processed in memory for text extraction. The personal case remains in the visitor's IndexedDB. AI analysis sends the incident, policy and extracted receipt text to the selected provider. Public feedback should use the included fictional cases.
 

@@ -2,10 +2,13 @@ node_modules
 .next
 .git
 .toolchain
+research
 .vouch
 .env*
 docs/demo
 assets
 tests
 firmware/.pio
+firmware/include/secrets.h
+firmware/src/wifi_local.h
 

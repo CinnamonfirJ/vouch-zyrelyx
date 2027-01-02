@@ -159,7 +159,14 @@ bool loadProfile(const String &payload,const String &signature){
 }
 String lastOverride;
 bool applyOverride(JsonObjectConst command){
- if(!clockOK||!ready||!integrityOK||!active||opened)return false;
+ if(!clockOK||!ready||!integrityOK||!active||!profileOK||opened)return false;
+ // Re-evaluate freshness and the current flags before accepting any approval.
+ // Do not log here: the signed approval is bound to the current log tip.
+ if(!lastReading||millis()-lastReading>120000||
+    (!VOUCH_BENCH&&profileExpires&&trustedNow()>profileExpires)||
+    (!VOUCH_BENCH&&digitalRead(LID_PIN)==HIGH))return false;
+ mask=judge(mask,temperature,0,remaining,1,0);
+ if(!may_open(mask,1))return false;
  String payload=command["payload"]|"",sig=command["signature"]|"";
  if(payload.length()>700||!verifyRaw(PHARMACIST_PUBLIC_KEY,payload,sig))return false;
  // VOUCH_OVERRIDE|device_id|shipment|tip|expires|nonce|reason
@@ -216,7 +223,9 @@ String command(const String &line){
   mask|=Doubt;event("hold",mask,d["reason"]|"requested");decide("hold");result["state"]=state();
  }else if(cmd=="REQUEST_OPEN"){
   if(lastReading)mask=judge(mask,temperature,0,remaining,1,0);decide("request");
-  if(!mask&&lastReading&&ready){
+  if(may_open(mask,0)&&lastReading&&ready){
+   event("open_authorized",mask,"normal-release");
+   if(!ready){result["opened"]=false;String s;serializeJson(result,s);return s;}
    opened=true;openedAt=millis();
 #if VOUCH_SERVO && !VOUCH_BENCH
    latch.write(SERVO_OPEN);
@@ -363,7 +372,7 @@ void loop(){
  if(millis()-displayAt>1000){displayAt=millis();render();}
  digitalWrite(LED_PIN,opened||!mask?HIGH:(millis()/(mask&Frozen?120:650))%2);
  // Optional HTTPS relay. System clock is only set from a paired TIME_SET.
- if(active&&WiFi.status()==WL_CONNECTED&&strlen(VOUCH_SYNC_URL)&&strlen(VOUCH_SYNC_TOKEN)&&millis()-lastSync>30000){
+ if(active&&WiFi.status()==WL_CONNECTED&&strlen(VOUCH_SYNC_URL)&&strlen(VOUCH_SYNC_TOKEN)&&millis()-lastSync>RELAY_MS){
   lastSync=millis();WiFiClientSecure client;
   HTTPClient http;http.setTimeout(3000);
   // Configure a trusted CA in secrets.h with VOUCH_CA_PEM for actual relay upload.
@@ -376,10 +385,10 @@ void loop(){
     JsonDocument reply;
     if(!deserializeJson(reply,http.getString())){
      String action=reply["command"]|"",nonce=reply["nonce"]|"";
-     if((action=="REQUEST_OPEN"||action=="HOLD")&&nonce.length()==32){
+     if((action=="REQUEST_OPEN"||action=="HOLD")&&nonce.length()==shipment.length()+33&&nonce.startsWith(shipment+":")&&nonce!=relayNonce){
       JsonDocument request;request["command"]=action;
       String line;serializeJson(request,line);emit(command(line));relayNonce=nonce;
-      lastSync=millis()-29000;
+      lastSync=millis()-(RELAY_MS-750);
      }
     }
    }

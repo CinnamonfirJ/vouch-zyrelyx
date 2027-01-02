@@ -1,4 +1,5 @@
 import { resolveDecision } from "../lib/decision.mjs";
+import { mayOpen } from "../lib/authorization.mjs";
 import { useEffect, useRef, useState } from "react";
 import { LockKeyhole, LockKeyholeOpen, Send, ArrowLeft } from "lucide-react";
 import { clock, evidence, issue, redeem, names } from "../lib/demo.mjs";
@@ -11,6 +12,7 @@ export function Board({
   refresh?: number;
 }) {
   const [board, set] = useState<any>();
+  const [requesting, setRequesting] = useState(false), [reply, setReply] = useState("");
   useEffect(() => {
     let active = true;
     async function read() {
@@ -20,7 +22,7 @@ export function Board({
       if (!active) return;
       if (r.live) localStorage.setItem("last-board", JSON.stringify(r));
       const saved = localStorage.getItem("last-board");
-      set(r.live ? r : saved ? { ...JSON.parse(saved), live: false } : r);
+      set(r.sig ? r : saved ? { ...JSON.parse(saved), live: false } : r);
     }
     read();
     const id = setInterval(read, 15000);
@@ -53,6 +55,21 @@ export function Board({
         <span>Browser simulation available</span>
       )}
       {open && <button onClick={open}>View bench →</button>}
+      {board?.live && board.shipment && <>
+        <small>Target · {board.id} · shipment {board.shipment}</small>
+        <button disabled={requesting} onClick={async () => {
+          setRequesting(true);setReply("");
+          try {
+            const response = await fetch("/api/board/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ command: "REQUEST_OPEN", device_id: board.id, shipment: board.shipment }) });
+            if (!response.ok) throw Error();
+            const answer = await response.json();
+            if (answer.verified) { set(answer);setReply(answer.opened ? "Board accepted opening · servo command recorded" : "Board refused opening · " + status(answer.mask)); }
+            else setReply("No fresh board response. Refresh before retrying.");
+          } catch { setReply("Board or shipment changed. Refresh before retrying."); }
+          finally { setRequesting(false); }
+        }}>Request opening on this board</button>
+        <p aria-live="polite">{reply}</p>
+      </>}
     </div>
   );
 }
@@ -111,19 +128,11 @@ export default function Challenge({ logs, choice, choose, judge, go }: any) {
         .catch(() => null)
         .then(resolveDecision);
       const result = await evaluate(judge, l.key, l.id, rows, l.rows.length);
-      const board =
-        answer.action === "REQUEST_OPEN"
-          ? await fetch("/api/board/request", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ command: "REQUEST_OPEN" }),
-            })
-              .then((r) => r.json())
-              .catch(() => null)
-          : null;
-      const granted = result.mask === 0 && answer.action === "REQUEST_OPEN";
+      // A sample journey never authorizes a request to an unrelated physical box.
+      // Real device commands are sent explicitly from its paired Companion.
+      const granted = mayOpen(result.mask) && answer.action === "REQUEST_OPEN";
       unlock(granted);
-      set((old) => [{ argument, answer, result, granted, board }, ...old]);
+      set((old) => [{ argument, answer, result, granted }, ...old]);
     } finally {
       setBusy(false);
     }

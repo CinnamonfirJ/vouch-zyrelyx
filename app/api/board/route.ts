@@ -1,7 +1,17 @@
 import { cloud, verifyPoint } from "../../../lib/cloud.mjs";
+import { readBoardRecord } from "../../../lib/board-record.mjs";
 import { randomBytes, createPublicKey, verify } from "node:crypto";
 export const dynamic = "force-dynamic";
 export async function GET() {
+  const publicId = process.env.VOUCH_PUBLIC_DEVICE_ID;
+  if (publicId) {
+    try {
+      const devices = await cloud("devices?device_id=eq." + encodeURIComponent(publicId) + "&approved=eq.true");
+      const snapshots = await cloud("board_snapshots?device_id=eq." + encodeURIComponent(publicId));
+      if (!devices[0] || !snapshots[0]) return Response.json({ live: false });
+      return Response.json(readBoardRecord(snapshots[0].payload, devices[0].public_key, publicId, devices[0].source));
+    } catch { return Response.json({ live: false }); }
+  }
   const host = process.env.VOUCH_BOARD_HOST,
     point = process.env.VOUCH_BOARD_KEY;
   if (!host || !point) return Response.json({ live: false });

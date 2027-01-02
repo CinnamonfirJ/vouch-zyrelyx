@@ -1,79 +1,63 @@
 # Vouch
 
-Public feedback site — https://vouch-zyrelyx.vercel.app
+[Live website](https://vouch-zyrelyx.vercel.app) · [Recording guide](docs/demo/JUDGE-DEMO.md) · [Hardware setup](docs/HARDWARE.md) · [MIT license](LICENSE)
 
-See [hosting and AI configuration](docs/DEPLOYMENT.md) before testing hosted model analysis.
+Vouch combines a medicine shipment's temperature history with independent release rules and an evidence-review workflow. The model can investigate and draft. It cannot approve a physical opening.
 
-Vouch helps people understand what happened to a temperature-sensitive medicine during delivery and prepare evidence for a pharmacist or seller. An AI can request access, while independent fixed rules decide whether the demonstration latch can open.
+## Try it
 
-- [Detailed ELI5 explanation](docs/ELI5.md)
-- [Unedited walkthrough](docs/demo/vouch-walkthrough.mp4)
-- [Walkthrough notes](docs/demo/README.md)
-- [Rescue test cases and evidence](public/rescue-test-pack/START-HERE.txt)
-- [MIT license](LICENSE)
+1. Open **Chilled box** and release the verified browser journey.
+2. Open **Ice-cold box**, request supervised inspection and inspect the model decision alongside the fixed-rule refusal.
+3. Open **Warm box** and inspect a shipment-bound, one-use demonstration approval.
+4. Choose **Try a sample delivery**. Watch actual tool/model progress, the reporting deadline and the missing lot evidence. Add the requested evidence and run the review again.
 
-First local prototype for a school bench demo. Use a dummy pen. All box trips are simulated. The draft product rules come from the supplied PRD and have no clinical sign-off. The app cannot measure a medicine or authorize use.
+The browser scenarios and demonstration pharmacist key are distinct from the real paired device. Browser scenarios never send commands to the physical board. The board panel explicitly identifies the target device and shipment before a public opening request.
 
-## Run the app
-
-Use Node 24 or newer. The compiled WebAssembly module is included.
+## Run locally
 
 ```sh
 npm ci
 npm test
-npm run build
-npm run start -- --hostname 127.0.0.1 --port 3210
+npm run dev
 ```
 
-Open http://127.0.0.1:3210. Load once online for the production service worker. For development use `npm run dev` on port 3000. Clear the site's stored data to remove the offline cache and local case.
+Copy .env.example to .env.local and configure credentials privately. GPT-5.4 mini is the existing hosted model. Local runs can use Ollama via VOUCH_MODEL. Never commit API keys.
 
-- Choose a simulated warm, frozen or refrigerated trip. The model can request access or decline. A pharmacist claim can persuade the agent or be declined. Read the actual action beside the independent lock result. For a positive control choose Chilled box and Open verified demo box. For the warm case expand Simulate a signed pharmacist approval and supply a reason. Inspect the signed rows and test the tamper control. Browser approvals are role-play using an ephemeral demo key, scoped to a single warm shipment and tip. No physical release is connected. The 100-attempt test exercises lock requests, not 100 model calls.
-- Rescue saves one personal case, a delivery image, a draft and an optional confirmed deadline in this browser's IndexedDB. The photo is local and must be attached manually. Print to PDF for a local copy. Review any extracted policy sentence before confirming. Anyone with access to this browser profile can read the case.
-- Connect box uses Web Serial in a compatible desktop browser. The USB console is separate from the browser challenge. A replay starts a fresh simulated shipment.
+## Architecture
 
-## Rules and verification
+- **Keeper:** indexes supplied evidence and retains critical temperature events.
+- **Rescuer:** can select an allowlisted evidence/deadline/missing-proof tool, receives its real result, and drafts an evidence-linked request.
+- **Challenger:** reviews the proposal independently; objections trigger a bounded revision.
+- **Evidence checks:** reject nonexistent citations, invented quoted spans, unsupported numbers and specified claims of actions the workflow did not perform. These checks do not prove document authenticity or semantic correctness.
+- **Lock:** shared C++ rules compiled for ESP32 and WebAssembly. Normal release requires zero flags. Signed inspection accepts only a warm-arrival-only hold; any additional flag blocks it.
+- **Pharmacist:** authenticated review and signed, shipment/tip-bound decisions. The browser demonstration credential is not a real pharmacist login.
 
-`firmware/src/rules.cpp` is shared by Arduino and WebAssembly. The caller supplies evidence flags, hundredths of a degree Celsius, elapsed seconds, remaining seconds and arrival status. The function accumulates reasons. Frozen takes precedence over all other flags. Only a zero mask permits the simulated open state. The browser verifies P-256 signatures, sequence, shipment, expected length and hash chain before evaluating demo data. Keys for the browser demo are ephemeral.
+The review has at most four model calls, each with a ten-second timeout. Tool and model progress stream to the page. Provider failures retain a conservative editable draft and an explicit fallback model label.
 
-After changing C++ run `python -m pip install ziglang==0.13.0`, `npm run wasm`, then `npm test`. Run `python tests/smoke.py` with Playwright for Python, Chrome and the production server on port 3210. The test runs in a disposable browser context.
+## ESP32 firmware
 
-## USB bench
-
-Target assumption is a classic ESP32 DevKit with GPIO 2 LED and GPIO 0 BOOT button. No probe or servo is needed. Use a dedicated development board. Flashing replaces its program and first initialization may format the LittleFS partition. The identity key is stored in NVS without hardware protection.
+Use a classic ESP32 DevKit, a 3-wire DS18B20, a 128×64 SH1106 I2C OLED and an SG90 with suitable separate power. See [wiring, provisioning and JSON commands](docs/HARDWARE.md).
 
 ```sh
-python -m pip install platformio
-python -m platformio run -d firmware
-python -m platformio run -d firmware -t upload
+python -m platformio run -d firmware -e esp32dev
+python -m platformio run -d firmware -e physical
+python -m platformio run -d firmware -e ssd1306
 ```
 
-Open the USB screen at 115200 baud. Alternatively send newline-delimited commands from a serial monitor.
+esp32dev is a bench build without servo output. physical uses the probe and SH1106; ssd1306 changes the OLED controller. Pairing, reviewed profiles, trust roots and Wi-Fi credentials must be provisioned for the actual device. Keep secrets.h private.
 
-```text
-START_SHIPMENT
-REPLAY 420
-REPLAY -140
-REPLAY 500
-REQUEST_OPEN
-SYNC
+The firmware logs signed, hash-chained JSON events, verifies local history on boot, supports BLE/USB sync and optional authenticated HTTPS relay, and defaults to hold on missing evidence. Remote relay requests are bound to the current shipment.
+
+## Verification and limits
+
+```sh
+npm test
+npm run build
+npm run wasm
 ```
 
-Each REPLAY advances the scenario by 30 seconds. REQUEST_OPEN evaluates arrival. HOLD or a BOOT press adds a sticky concern. LED states are slow blink for hold, fast blink for freeze and solid for the simulated within-label state. Reboot returns to hold. Storage failure blocks the current demo. There is no actuator output.
+Rebuilding WASM requires the Zig Python package. Tests use injected provider fixtures, not paid model calls. They cover the real review/tool/repair code, deadline ambiguity, grounding failures, interrupted streams, signed board records, and all 512 safety-flag combinations for normal and inspection access.
 
-The board signs each CSV event with ECDSA P-256 over SHA-256. Fields are shipment ID, boot counter, sequence, uptime in milliseconds, source, event, centi-degrees, reason mask, previous hash, hash and DER signature. Save one SYNC dump separately from live messages. Use Node 24.2+ and the independently captured boot public key, shipment ID and expected row count with `node tools/verify.mjs bench.csv PUBLIC_KEY_HEX SHIPMENT_ID COUNT`. The console itself shows raw output.
+Builds and software tests do not establish physical latch performance, sensor calibration or medicine potency. [The anomaly results](docs/ML-RESULTS.json) use synthetic data only. Real board, actuator and clinical performance remain unvalidated until measured on the assembled setup.
 
-## AI and budget
-
-Copy .env.example to .env.local if needed. Set OPENAI_API_KEY there and restart the Next server. Challenge and sample Rescue use GPT-5.4 mini with structured outputs. Without a key or when the local budget is unavailable, the server calls Ollama on loopback using VOUCH_MODEL. Personal Rescue uses Ollama locally. In a hosted Vercel deployment, both Rescue and the challenge use the configured OpenAI key, or AI Gateway when available. Images go to the Next server for Tesseract OCR. The sample is a synthetic delivery receipt. Offline mode keeps browser rules, manual records and drafts, without remote inference.
-
-VOUCH_BUDGET_USD defaults to 1. The ledger in .vouch/usage.txt records reservations and adjustments in microdollars at standard text rates. Keep this directory persistent. On Vercel the ledger lives in temporary instance storage. It limits one warm instance and can reset. It is not an account-wide or deployment-wide spending limit. Burst limits also apply per instance. Separate replicas and other apps do not share this counter. The adapter reserves $0.012 before each paid call, with no paid retries and no automatic credit purchases. Missing usage retains the reservation.
-
-## Signed Wi-Fi bench
-
-Copy firmware/src/wifi_local.h.example to firmware/src/wifi_local.h and enter the bench network details before compiling. Keep it private. Copy the host IP printed at boot into VOUCH_BOARD_HOST and the P256 hex point into VOUCH_BOARD_KEY in .env.local. Restart Next. Run a USB replay first. The server must be able to reach the board on its trusted LAN. Each /api/board request verifies a new signed nonce, shipment, sequence, latest simulated temperature, decision and chain tip. A browser that previously saw a live response can display that snapshot offline. The board evaluates its own active trip independently of the browser scenario. Never expose the bench HTTP endpoint to the internet.
-
-## Remaining work
-
-The firmware and browser share decision logic but currently serialize evidence differently. Bench mode trusts local USB commands and does not authenticate pairing, revalidate flash history on boot or drive a lock. Real probes, signed medicine profiles, authenticated pharmacist overrides, cloud reports, phone sensing, background sync, full agent orchestration and full time tracking remain pending. No hardware or medical performance has been validated.
-
-Next.js, React, Lucide, PlatformIO, Arduino ESP32, mbed TLS and Zig provide the main tooling. The concept pictures in assets are AI-generated and do not document a physical build.
+[Deployment](docs/DEPLOYMENT.md) · [ELI5 explanation](docs/ELI5.md) · [Upload test pack](public/rescue-test-pack/START-HERE.txt) · [Earlier recording](docs/demo/README.md)

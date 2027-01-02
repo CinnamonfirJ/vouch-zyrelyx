@@ -45,7 +45,7 @@ export default function AgentReview() {
                 await fetch("/api/board/request", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ command: "HOLD" }),
+                  body: JSON.stringify({ command: "HOLD", device_id: rows[0].device_id, shipment: rows[0].shipment }),
                 }).catch(() => {});
             }
           } catch (e: any) {

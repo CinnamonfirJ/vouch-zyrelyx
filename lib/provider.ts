@@ -5,13 +5,14 @@ export async function generate(
   data: any,
   schema: any,
   localOnly = false,
+  timeoutMs = 22000,
 ) {
   const messages = [
     { role: "system", content: system },
     { role: "user", content: JSON.stringify(data) },
   ];
   if (process.env.VERCEL) {
-    if (process.env.OPENAI_API_KEY) return openai(messages, schema, true);
+    if (process.env.OPENAI_API_KEY) return openai(messages, schema, true, undefined, fetch, "", timeoutMs);
     return openai(
       messages,
       schema,
@@ -19,13 +20,14 @@ export async function generate(
       undefined,
       fetch,
       await getVercelOidcToken(),
+      timeoutMs,
     );
   }
   if (process.env.OPENAI_API_KEY && !localOnly)
-    return openai(messages, schema, true);
+    return openai(messages, schema, true, undefined, fetch, "", timeoutMs);
   const r = await fetch("http://127.0.0.1:11434/api/chat", {
     method: "POST",
-    signal: AbortSignal.timeout(90000),
+    signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify({
       model: process.env.VOUCH_MODEL || "qwen2.5-3b-local:latest",
       stream: false,
